@@ -25,6 +25,7 @@ import { ReviewRequestsModule } from './modules/review-requests/review-requests.
 import { ConnectionsModule } from './modules/connections/connections.module';
 import { ConnectionRequestsModule } from './modules/connection-requests/connection-requests.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { DiscoverModule } from './modules/discover/discover.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     ConnectionsModule,
     ConnectionRequestsModule,
     NotificationsModule,
+    DiscoverModule,
   ],
   controllers: [AppController],
   providers: [AppService],
