@@ -306,6 +306,10 @@ model Organization {
   website     String?
   logo        String?
 
+  city String?
+  state String?
+  country String?
+
   isActive      Boolean  @default(true)
 
   createdAt     DateTime @default(now())
