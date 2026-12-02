@@ -26,16 +26,20 @@ export class DiscoverService {
     const page: number = Number(pagination.page ?? 1);
     const skip: number = Number((page - 1) * limit);
 
-    let whereClause: OrganizationWhereInput = {
-      OR: [
-        { name: { contains: searchQuery, mode: 'insensitive' } },
-        { description: { contains: searchQuery, mode: 'insensitive' } },
-        { city: { contains: searchQuery, mode: 'insensitive' } },
-        { state: { contains: searchQuery, mode: 'insensitive' } },
-        { country: { contains: searchQuery, mode: 'insensitive' } },
-      ],
-      isActive: true,
-    };
+    let whereClause: OrganizationWhereInput = searchQuery
+      ? {
+          OR: [
+            { name: { contains: searchQuery, mode: 'insensitive' } },
+            { description: { contains: searchQuery, mode: 'insensitive' } },
+            { city: { contains: searchQuery, mode: 'insensitive' } },
+            { state: { contains: searchQuery, mode: 'insensitive' } },
+            { country: { contains: searchQuery, mode: 'insensitive' } },
+          ],
+          isActive: true,
+        }
+      : {
+          isActive: true,
+        };
 
     if (filter?.city) {
       whereClause.city = filter.city;
@@ -95,25 +99,35 @@ export class DiscoverService {
     };
   }
 
-  private async discoverPeople({
+  async discoverPeople({
     pagination,
     searchQuery,
     filter,
     sortBy,
     sortOrder,
+    req,
   }: DiscoverRequestDto) {
+    const userId: string = req.user.id;
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
     const limit: number = Number(pagination.limit ?? 10);
     const page: number = Number(pagination.page ?? 1);
     const skip: number = Number((page - 1) * limit);
 
-    let whereClause: UserWhereInput = {
-      OR: [
-        { name: { contains: searchQuery, mode: 'insensitive' } },
-        { email: { contains: searchQuery, mode: 'insensitive' } },
-        { username: { contains: searchQuery, mode: 'insensitive' } },
-      ],
-      isEmailVerified: true,
-    };
+    let whereClause: UserWhereInput = searchQuery
+      ? {
+          OR: [
+            { name: { contains: searchQuery, mode: 'insensitive' } },
+            { email: { contains: searchQuery, mode: 'insensitive' } },
+            { username: { contains: searchQuery, mode: 'insensitive' } },
+          ],
+          isEmailVerified: true,
+          isActive: true,
+        }
+      : {
+          isEmailVerified: true,
+          isActive: true,
+        };
 
     if (filter?.city && whereClause.profile) {
       whereClause.profile.city = filter.city;
@@ -133,32 +147,49 @@ export class DiscoverService {
       orderByClause = { name: sortOrder ?? 'asc' };
     }
 
-    const people = await this.prismaService.user.findMany({
-      where: whereClause,
-      take: limit,
-      skip,
-      orderBy: orderByClause,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        avatar: true,
-        username: true,
-        profile: {
-          select: {
-            bio: true,
-            headline: true,
-            city: true,
-            state: true,
-            country: true,
-            skills: true,
-            isOpenToWork: true,
-            isOpenToCollaborate: true,
+    const [people, totalPeople] = await Promise.all([
+      this.prismaService.user.findMany({
+        where: whereClause,
+        take: limit,
+        skip,
+        orderBy: orderByClause,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatar: true,
+          username: true,
+          profile: {
+            select: {
+              bio: true,
+              headline: true,
+              city: true,
+              state: true,
+              country: true,
+              skills: true,
+              isOpenToWork: true,
+              isOpenToCollaborate: true,
+            },
           },
         },
-      },
-    });
+      }),
+      this.prismaService.user.count({ where: whereClause }),
+    ]);
 
-    return people;
+    const data: PaginatedResponse<typeof people, 'people'> = {
+      people,
+      meta: {
+        limit,
+        page,
+        total: totalPeople,
+        totalPages: Math.ceil(totalPeople / limit),
+      },
+    };
+
+    return {
+      success: true,
+      message: 'Discovered people successfully.',
+      data,
+    };
   }
 }
