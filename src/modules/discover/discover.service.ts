@@ -1,57 +1,27 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { Request } from 'express';
 import {
   OrganizationWhereInput,
   UserWhereInput,
 } from 'generated/prisma/models';
-import { PaginationQuery } from 'src/common/schemas/pagination.schema';
+import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
 import { PrismaService } from 'src/database/prisma.service';
-import { DiscoverQuery } from './interfaces/discover.interface';
+import { DiscoverRequestDto } from './interfaces/discover.interface';
 
 @Injectable()
 export class DiscoverService {
   constructor(private readonly prismaService: PrismaService) {}
 
-  async discover(
-    searchQuery: string,
-    pagination: PaginationQuery,
-    req: Request,
-  ) {
-    const userId: string = req.user.id;
-    if (!userId) throw new UnauthorizedException('Unauthorized.');
-
-    const [companies, people] = await Promise.all([
-      this.discoverCompanies({ pagination, searchQuery }),
-      this.discoverPeople({ pagination, searchQuery }),
-    ]);
-
-    // const data: PaginatedResponse<Task[], 'tasks'> = {
-    //   tasks,
-    //   meta: {
-    //     limit,
-    //     page,
-    //     total: totalTasks,
-    //     totalPages: Math.ceil(totalTasks / limit),
-    //   },
-    // };
-
-    return {
-      success: true,
-      message: 'Discovered results successfully.',
-      data: {
-        companies,
-        people,
-      },
-    };
-  }
-
-  private async discoverCompanies({
+  async discoverOrganizations({
     pagination,
     searchQuery,
     filter,
     sortBy,
     sortOrder,
-  }: DiscoverQuery) {
+    req,
+  }: DiscoverRequestDto) {
+    const userId: string = req.user.id;
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
     const limit: number = Number(pagination.limit ?? 10);
     const page: number = Number(pagination.page ?? 1);
     const skip: number = Number((page - 1) * limit);
@@ -85,27 +55,44 @@ export class DiscoverService {
       orderByClause = { name: sortOrder ?? 'desc' };
     }
 
-    const companies = await this.prismaService.organization.findMany({
-      where: whereClause,
-      take: limit,
-      skip,
-      orderBy: orderByClause,
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        city: true,
-        state: true,
-        country: true,
-        isActive: true,
-        logo: true,
-        supportEmail: true,
-        website: true,
-        slug: true,
-      },
-    });
+    const [organizations, totalOrganizations] = await Promise.all([
+      this.prismaService.organization.findMany({
+        where: whereClause,
+        take: limit,
+        skip,
+        orderBy: orderByClause,
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          city: true,
+          state: true,
+          country: true,
+          isActive: true,
+          logo: true,
+          supportEmail: true,
+          website: true,
+          slug: true,
+        },
+      }),
+      this.prismaService.organization.count({ where: whereClause }),
+    ]);
 
-    return companies;
+    const data: PaginatedResponse<typeof organizations, 'organizations'> = {
+      organizations,
+      meta: {
+        limit,
+        page,
+        total: totalOrganizations,
+        totalPages: Math.ceil(totalOrganizations / limit),
+      },
+    };
+
+    return {
+      success: true,
+      message: 'Discovered organizations successfully.',
+      data,
+    };
   }
 
   private async discoverPeople({
@@ -114,7 +101,7 @@ export class DiscoverService {
     filter,
     sortBy,
     sortOrder,
-  }: DiscoverQuery) {
+  }: DiscoverRequestDto) {
     const limit: number = Number(pagination.limit ?? 10);
     const page: number = Number(pagination.page ?? 1);
     const skip: number = Number((page - 1) * limit);

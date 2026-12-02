@@ -1,6 +1,7 @@
+import { Request } from 'express';
 import { PaginationQuery } from 'src/common/schemas/pagination.schema';
 
-export interface DiscoverQuery {
+export interface DiscoverRequestDto {
   searchQuery?: string;
   pagination: PaginationQuery;
   filter?: {
@@ -10,4 +11,5 @@ export interface DiscoverQuery {
   };
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
+  req: Request;
 }
