@@ -5,7 +5,11 @@ import {
 } from 'generated/prisma/models';
 import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
 import { PrismaService } from 'src/database/prisma.service';
-import { DiscoverRequestDto } from './interfaces/discover.interface';
+import {
+  DiscoveredConnection,
+  DiscoveredPersonDto,
+  DiscoverRequestDto,
+} from './interfaces/discover.interface';
 
 @Injectable()
 export class DiscoverService {
@@ -114,6 +118,34 @@ export class DiscoverService {
     const page: number = Number(pagination.page ?? 1);
     const skip: number = Number((page - 1) * limit);
 
+    const userConnections = await this.prismaService.connection.findMany({
+      where: {
+        OR: [
+          {
+            userOneId: userId,
+          },
+          {
+            userTwoId: userId,
+          },
+        ],
+      },
+      select: {
+        userOneId: true,
+        userTwoId: true,
+      },
+    });
+
+    const userConnectionIds = new Set<string>();
+
+    userConnections.forEach((connection) => {
+      if (connection.userOneId !== userId) {
+        userConnectionIds.add(connection.userOneId);
+      }
+      if (connection.userTwoId !== userId) {
+        userConnectionIds.add(connection.userTwoId);
+      }
+    });
+
     let whereClause: UserWhereInput = searchQuery
       ? {
           OR: [
@@ -159,6 +191,7 @@ export class DiscoverService {
           email: true,
           avatar: true,
           username: true,
+          isVerified: true,
           profile: {
             select: {
               bio: true,
@@ -171,13 +204,87 @@ export class DiscoverService {
               isOpenToCollaborate: true,
             },
           },
+          connectionsAsUserOne: {
+            include: {
+              userTwo: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  avatar: true,
+                  username: true,
+                  isVerified: true,
+                },
+              },
+            },
+          },
+          connectionsAsUserTwo: {
+            include: {
+              userOne: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  avatar: true,
+                  username: true,
+                  isVerified: true,
+                },
+              },
+            },
+          },
         },
       }),
       this.prismaService.user.count({ where: whereClause }),
     ]);
 
-    const data: PaginatedResponse<typeof people, 'people'> = {
-      people,
+    const discoveredPeople: DiscoveredPersonDto[] = people.map((person) => {
+      const connectionIds = new Map<string, DiscoveredConnection>();
+
+      person.connectionsAsUserOne.map((connection) =>
+        connectionIds.set(connection.userTwoId, {
+          ...connection.userTwo,
+          avatar: connection.userTwo.avatar ?? '',
+        }),
+      );
+
+      person.connectionsAsUserTwo.map((connection) =>
+        connectionIds.set(connection.userOneId, {
+          ...connection.userOne,
+          avatar: connection.userOne.avatar ?? '',
+        }),
+      );
+
+      const mutualConnections: DiscoveredConnection[] = [];
+
+      connectionIds.forEach((connection) => {
+        if (userConnectionIds.has(connection.id)) {
+          mutualConnections.push(connection);
+        }
+      });
+
+      return {
+        id: person.id,
+        name: person.name,
+        username: person.username,
+        headline: person.profile?.headline ?? '',
+        location: {
+          city: person.profile?.city ?? '',
+          state: person.profile?.state ?? '',
+          country: person.profile?.country ?? '',
+        },
+        avatar: person.avatar ?? '',
+        initials: person.name
+          .split(' ')
+          .map((name) => name[0])
+          .join(''),
+        skills: person.profile?.skills ?? [],
+        mutualConnections: mutualConnections,
+        isVerified: person.isVerified,
+      };
+    });
+
+    const data: PaginatedResponse<typeof discoveredPeople, 'people'> = {
+      people: discoveredPeople,
       meta: {
         limit,
         page,
