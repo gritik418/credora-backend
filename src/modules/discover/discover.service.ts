@@ -155,10 +155,16 @@ export class DiscoverService {
           ],
           isEmailVerified: true,
           isActive: true,
+          NOT: {
+            id: userId,
+          },
         }
       : {
           isEmailVerified: true,
           isActive: true,
+          NOT: {
+            id: userId,
+          },
         };
 
     if (filter?.city && whereClause.profile) {

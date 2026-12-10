@@ -2,9 +2,10 @@ import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
-import { PrismaClient } from '../generated/prisma/client';
+import { PrismaClient, Skill } from '../generated/prisma/client';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString =
+  'postgresql://postgres:credora_pass@localhost:5432/credora_db';
 
 if (!connectionString) {
   throw new Error('DATABASE_URL is required to run the seeder.');
@@ -22,8 +23,8 @@ const prisma = new PrismaClient({
   }),
 });
 
-const MAIN_USER_ID = 'cmtbdx7d300002zpfujr3r93h';
-const UNTOUCHED_USER_ID = 'cmusfi2bd00002zmup11dvotr';
+const MAIN_USER_EMAIL = 'gritik418@gmail.com';
+const UNTOUCHED_USER_EMAIL = 'johndoe@gmail.com';
 
 const ADMIN_USERNAME = 'credora_demo_admin';
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@credora.test';
@@ -246,21 +247,21 @@ const hashtags = [
 
 const postTemplates = [
   (name: string, skill: string) =>
-    `${name} here! Recently, I've been exploring ${skill}. The biggest takeaway so far is that consistent practice and building real projects make a huge difference. What has helped you improve in this area?`,
+    `${name} has been putting ${skill} into practice through hands-on product work. One thing that made a difference was breaking the problem into smaller pieces, validating each step, and documenting the decisions for the team. What process helps you keep complex work manageable?`,
   (name: string, skill: string) =>
-    `A small reminder from my learning journey: getting better at ${skill} takes patience. I've been focusing on understanding the fundamentals instead of rushing through tutorials. Sharing this in case someone else needs the reminder. — ${name}`,
+    `A lesson from working with ${skill}: a solution is only useful when the next person can understand and maintain it. Clear naming, small changes, and useful reviews often save more time than rushing to finish. — ${name}`,
   (name: string, skill: string) =>
-    `I've been working on improving my ${skill} workflow lately. Breaking larger problems into smaller, manageable steps has made my work much more structured. Always learning, always improving. #buildinpublic`,
+    `${name} recently revisited some fundamentals in ${skill}. Instead of adding more tools, the focus was on understanding trade-offs, edge cases, and where the technology actually fits. Strong fundamentals make better engineering decisions.`,
   (name: string, skill: string) =>
-    `One thing I appreciate about working in technology is how much there is to learn. This week, ${name} is focusing on ${skill} and finding better ways to turn ideas into practical solutions.`,
+    `Team update: this week the focus has been on improving a workflow involving ${skill}. The most valuable part was discussing alternatives early, getting feedback, and making the implementation easier to support. Good products are built through collaboration.`,
   (name: string, skill: string) =>
-    `Progress update: I've been investing time in ${skill}, experimenting with different approaches, and documenting what I learn. The small improvements add up. What are you currently learning?`,
+    `A practical reminder for anyone learning ${skill}: build something small, test it with realistic scenarios, and improve it based on what breaks. A finished, imperfect project teaches more than a folder of unfinished tutorials. — ${name}`,
   (name: string, skill: string) =>
-    `Good software isn't just about making something work. It's about making it understandable, maintainable, and useful. I've been keeping that in mind while improving my ${skill} skills. — ${name}`,
+    `${name} believes good engineering is a balance between delivery and long-term quality. While working with ${skill}, attention has gone into reliability, readable code, and making sure the solution addresses the actual user problem.`,
   (name: string, skill: string) =>
-    `A lesson I've learned recently: feedback is part of the process, not the end of it. I'm applying that mindset while working with ${skill} and trying to improve one iteration at a time.`,
+    `What is one engineering habit worth keeping? For ${name}, it is writing down why a decision was made. That context is especially useful when working across ${skill}, reviewing changes, or returning to a feature weeks later.`,
   (name: string, skill: string) =>
-    `Sharing a little career update: I'm continuing to grow my skills in ${skill}, learn from other developers, and build projects that solve real problems. Looking forward to connecting with people on a similar journey.`,
+    `Career growth is rarely one big breakthrough. It is a series of small improvements: asking better questions, sharing feedback, learning from production issues, and getting more confident with tools like ${skill}. What has helped you grow recently?`,
 ];
 
 const profileBios = [
@@ -326,38 +327,35 @@ const main = async () => {
 
   console.log('Starting Credora seeder...');
 
-  const mainAccount = await prisma.user.updateMany({
-    where: {
-      id: MAIN_USER_ID,
-    },
-    data: {
-      isVerified: true,
-    },
+  const mainAccount = await prisma.user.findUnique({
+    where: { email: MAIN_USER_EMAIL },
+    select: { id: true, name: true, username: true, email: true },
   });
 
-  if (mainAccount.count === 0) {
-    console.warn(
-      'Main account was not found. No account was created or modified for that ID.',
-    );
-  } else {
-    console.log('Verified the main account without changing other fields.');
+  if (!mainAccount) {
+    throw new Error(`Main account ${MAIN_USER_EMAIL} was not found. Aborting.`);
   }
 
   const untouchedAccount = await prisma.user.findUnique({
-    where: {
-      id: UNTOUCHED_USER_ID,
-    },
-    select: {
-      id: true,
-      username: true,
-    },
+    where: { email: UNTOUCHED_USER_EMAIL },
+    select: { id: true, username: true, email: true },
   });
 
-  if (untouchedAccount) {
-    console.log(
-      `Preserving existing account "${untouchedAccount.username}" without modifications.`,
+  if (!untouchedAccount) {
+    throw new Error(
+      `Untouched account ${UNTOUCHED_USER_EMAIL} was not found. Aborting.`,
     );
   }
+
+  await prisma.user.update({
+    where: { id: mainAccount.id },
+    data: { isVerified: true, isActive: true, isEmailVerified: true },
+  });
+
+  console.log(`Main account selected: ${mainAccount.email}`);
+  console.log(
+    `Preserving account "${untouchedAccount.username}" (${untouchedAccount.email}); only demo connection records will reference it.`,
+  );
 
   const skillNames = skillDefinitions.map(([name]) => name);
   const duplicateSkillNames = skillNames.filter(
@@ -370,15 +368,29 @@ const main = async () => {
     );
   }
 
-  const skillRecords = await Promise.all(
-    skillDefinitions.map(([name, slug]) =>
-      prisma.skill.upsert({
-        where: { name },
-        update: { slug },
-        create: { name, slug },
-      }),
-    ),
-  );
+  const uniqueSkillDefinitions = [
+    ...new Map(
+      skillDefinitions.map(([name, slug]) => [slug, [name, slug]]),
+    ).values(),
+  ];
+
+  const skillRecords: any = [];
+
+  for (const [name, slug] of uniqueSkillDefinitions) {
+    const skill = await prisma.skill.upsert({
+      where: { slug },
+      update: {
+        name,
+      },
+      create: {
+        name,
+        slug,
+      },
+    });
+
+    skillRecords.push(skill);
+  }
+
   const skillsBySlug = new Map(
     skillRecords.map((skill) => [skill.slug, skill]),
   );
@@ -447,7 +459,7 @@ const main = async () => {
       },
     });
 
-    const selectedSkills = data.profession.skills
+    const selectedSkills: any[] = data.profession.skills
       .map((slug) => skillsBySlug.get(slug))
       .filter((skill) => skill !== undefined);
 
@@ -554,6 +566,176 @@ const main = async () => {
     }
   }
 
+  const connectionRows = demoUsers.flatMap((user) => [
+    { userOneId: user.id, userTwoId: mainAccount.id },
+    { userOneId: user.id, userTwoId: untouchedAccount.id },
+  ]);
+
+  await prisma.connection.createMany({
+    data: connectionRows,
+    skipDuplicates: true,
+  });
+
+  const organizationSeeds = [
+    {
+      name: 'Northstar Technologies',
+      slug: 'northstar-technologies',
+      supportEmail: 'support@northstar.credora.test',
+      description:
+        'A product engineering team building dependable software for modern businesses.',
+      city: 'Gurugram',
+      state: 'Haryana',
+      workspaceName: 'Engineering',
+      workspaceSlug: 'engineering',
+      workspaceDescription:
+        'Product engineering, platform development, and technical collaboration.',
+    },
+    {
+      name: 'PixelCraft Studio',
+      slug: 'pixelcraft-studio',
+      supportEmail: 'support@pixelcraft.credora.test',
+      description:
+        'A digital product studio focused on thoughtful design and useful experiences.',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      workspaceName: 'Product & Design',
+      workspaceSlug: 'product-design',
+      workspaceDescription:
+        'Product planning, interface design, and experience development.',
+    },
+    {
+      name: 'Aster Data Labs',
+      slug: 'aster-data-labs',
+      supportEmail: 'support@asterdata.credora.test',
+      description:
+        'A fictional data and AI team exploring practical analytics and automation.',
+      city: 'Pune',
+      state: 'Maharashtra',
+      workspaceName: 'AI & Data',
+      workspaceSlug: 'ai-data',
+      workspaceDescription:
+        'Applied AI, data engineering, and analytics initiatives.',
+    },
+  ];
+
+  const organizationRecords: any = [];
+
+  for (const [index, seed] of organizationSeeds.entries()) {
+    const organization = await prisma.organization.upsert({
+      where: { slug: seed.slug },
+      update: {
+        name: seed.name,
+        supportEmail: seed.supportEmail,
+        description: seed.description,
+        city: seed.city,
+        state: seed.state,
+        country: 'India',
+        isActive: true,
+      },
+      create: {
+        name: seed.name,
+        slug: seed.slug,
+        supportEmail: seed.supportEmail,
+        description: seed.description,
+        city: seed.city,
+        state: seed.state,
+        country: 'India',
+        isActive: true,
+      },
+    });
+
+    const workspace = await prisma.workspace.upsert({
+      where: {
+        organizationId_slug: {
+          organizationId: organization.id,
+          slug: seed.workspaceSlug,
+        },
+      },
+      update: {
+        name: seed.workspaceName,
+        description: seed.workspaceDescription,
+        status: 'ACTIVE',
+      },
+      create: {
+        organizationId: organization.id,
+        name: seed.workspaceName,
+        slug: seed.workspaceSlug,
+        description: seed.workspaceDescription,
+        createdById: mainAccount.id,
+        status: 'ACTIVE',
+      },
+    });
+
+    organizationRecords.push({ organization, workspace, index });
+  }
+
+  const organizationMemberRows: any = [];
+  const workspaceMemberRows: any = [];
+
+  for (const { organization, workspace, index } of organizationRecords) {
+    organizationMemberRows.push({
+      userId: mainAccount.id,
+      organizationId: organization.id,
+      role: index === 0 ? ('OWNER' as const) : ('ADMIN' as const),
+      department: 'Engineering',
+      designation: 'Full Stack Developer',
+      isActive: true,
+    });
+
+    workspaceMemberRows.push({
+      userId: mainAccount.id,
+      workspaceId: workspace.id,
+      role: 'ADMIN' as const,
+    });
+
+    demoUsers.forEach((user, userIndex) => {
+      if (userIndex % organizationRecords.length !== index) return;
+
+      organizationMemberRows.push({
+        userId: user.id,
+        organizationId: organization.id,
+        role: 'MEMBER' as const,
+        department: user.profession.profession,
+        designation: user.profession.profession,
+        isActive: true,
+      });
+
+      workspaceMemberRows.push({
+        userId: user.id,
+        workspaceId: workspace.id,
+        role: 'MEMBER' as const,
+      });
+    });
+  }
+
+  await prisma.organizationMember.createMany({
+    data: organizationMemberRows,
+    skipDuplicates: true,
+  });
+
+  await prisma.workspaceMember.createMany({
+    data: workspaceMemberRows,
+    skipDuplicates: true,
+  });
+
+  const primaryOrganization = organizationRecords[0].organization;
+  const primaryWorkspace = organizationRecords[0].workspace;
+
+  await prisma.user.update({
+    where: { id: mainAccount.id },
+    data: {
+      selectedOrganizationId: primaryOrganization.id,
+      selectedWorkspaceId: primaryWorkspace.id,
+    },
+  });
+
+  console.log(
+    `Created/updated ${organizationRecords.length} demo organizations and workspaces.`,
+  );
+  console.log(
+    `Created ${connectionRows.length} demo connections targeting the main and untouched accounts.`,
+  );
+
   type PostAuthor = {
     id: string;
     name: string;
@@ -561,6 +743,11 @@ const main = async () => {
   };
 
   const postAuthors: PostAuthor[] = [
+    {
+      id: mainAccount.id,
+      name: mainAccount.name,
+      profession: professions[0],
+    },
     {
       id: admin.id,
       name: admin.name,
@@ -616,6 +803,7 @@ const main = async () => {
       },
       update: {
         content,
+        authorId: author.id,
         visibility: 'PUBLIC',
         status: 'PUBLISHED',
         publishedAt,
@@ -662,7 +850,10 @@ const main = async () => {
   console.log(`Posts created or updated: ${TOTAL_POSTS}`);
   console.log(`Skills available: ${skillRecords.length}`);
   console.log(`Hashtags available: ${hashtagRecords.length}`);
-  console.log('Existing ritik_dev account was not modified.');
+  console.log(`Main account: ${mainAccount.email}`);
+  console.log(`Untouched account: ${untouchedAccount.email}`);
+  console.log(`Demo connections: ${connectionRows.length}`);
+  console.log(`Demo organizations: ${organizationRecords.length}`);
 };
 
 const runSeeder = async () => {
