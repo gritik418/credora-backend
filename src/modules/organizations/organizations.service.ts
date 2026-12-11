@@ -6,13 +6,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import {
-  OrganizationMemberRole,
-  WorkspaceStatus,
-} from 'generated/prisma/enums';
+import { Project } from 'generated/prisma/client';
+import { OrganizationMemberRole } from 'generated/prisma/enums';
 import { PrismaService } from 'src/database/prisma.service';
 import CreateOrganizationDto from './dto/create-organization.dto';
-import { Project } from 'generated/prisma/client';
 
 @Injectable()
 export class OrganizationsService {
@@ -52,6 +49,18 @@ export class OrganizationsService {
           website: data.website,
           logo: data.logo,
 
+          tagline: data.tagline,
+          industry: data.industry,
+          companySize: data.companySize,
+          foundedYear: data.foundedYear,
+          linkedinUrl: data.linkedinUrl,
+          contactEmail: data.contactEmail,
+          contactPhone: data.contactPhone,
+          city: data.city,
+          state: data.state,
+          country: data.country,
+
+          isPublic: data.isPublic,
           isActive: true,
         },
       });
