@@ -86,6 +86,8 @@ model User {
 
   activities Activity[] @relation("ActivityActor")
 
+  followedOrganizations OrganizationFollower[]
+
   @@index([username])
   @@index([email])
 }
@@ -302,8 +304,18 @@ model Organization {
   name        String
   slug        String   @unique
   supportEmail       String
+
   description String?
+  tagline      String?
+  industry     String?
+  companySize  String?
+  foundedYear  Int?
+
   website     String?
+  linkedinUrl  String?
+  contactEmail String?
+  contactPhone String?
+
   logo        String?
 
   city String?
@@ -311,19 +323,40 @@ model Organization {
   country String?
 
   isActive      Boolean  @default(true)
+  isPublic     Boolean  @default(true)
+  isVerified   Boolean  @default(false)
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   organizationMembers OrganizationMember[]
   organizationInvites OrganizationInvite[]
+
   workspaces Workspace[]
   projects Project[]
   tasks Task[]
 
   selectedByUsers       User[] @relation("UserSelectedOrganization")
 
+  followers OrganizationFollower[]
+
   activities Activity[]
+}
+
+model OrganizationFollower {
+  id             String   @id @default(cuid())
+
+  organizationId String
+  userId         String
+
+  createdAt      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId])
 }
 
 model OrganizationMember {
