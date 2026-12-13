@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   Req,
   UploadedFiles,
   UseGuards,
@@ -20,6 +21,10 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { MediaValidationPipe } from './pipes/media-validation/media-validation.pipe';
 import { MediaFile } from './types/post-media.types';
 import { CreatePostMultipartPipe } from './pipes/create-post-multipart/create-post-multipart.pipe';
+import {
+  PaginationQuery,
+  PaginationSchema,
+} from 'src/common/schemas/pagination.schema';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -28,8 +33,11 @@ export class PostsController {
 
   @Get()
   @HttpCode(HttpStatus.OK)
-  getPublicPosts(@Req() req: Request) {
-    return this.postsService.getPublicPosts(req);
+  getPublicPosts(
+    @Req() req: Request,
+    @Query(new ZodValidationPipe(PaginationSchema)) pagination: PaginationQuery,
+  ) {
+    return this.postsService.getPublicPosts(req, pagination);
   }
 
   @Post()

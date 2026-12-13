@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import {
+  Post,
   PostStatus,
   PostType,
   PostVisibility,
@@ -14,8 +15,10 @@ import { PrismaService } from 'src/database/prisma.service';
 import { CloudinaryFolders } from 'src/providers/cloudinary/cloudinary.constants';
 import { CustomUploadResult } from 'src/providers/cloudinary/cloudinary.interface';
 import { CloudinaryService } from 'src/providers/cloudinary/cloudinary.service';
-import CreatePostDto, { PostProjectDto } from './dto/create-post.dto';
+import CreatePostDto from './dto/create-post.dto';
 import { MediaFile, MediaType } from './types/post-media.types';
+import { PaginationQuery } from 'src/common/schemas/pagination.schema';
+import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
 
 @Injectable()
 export class PostsService {
@@ -37,7 +40,7 @@ export class PostsService {
 
     if (
       data.type === PostType.POST &&
-      (!media || !media.length) &&
+      !media?.length &&
       !data.content?.trim()
     ) {
       throw new BadRequestException('Media or content is required.');
@@ -47,24 +50,29 @@ export class PostsService {
       throw new BadRequestException('Project is required.');
     }
 
-    const hashtags = await this.processHashtags(data.hashtags || []);
+    if (data.type === PostType.ACHIEVEMENT && !data.achievement) {
+      throw new BadRequestException('Achievement is required.');
+    }
 
+    const hashtags = await this.processHashtags(data.hashtags || []);
     const uploadedMedia = media?.length ? await this.uploadMedia(media) : [];
 
-    const post = await this.prismaService.$transaction(async (tx) => {
+    const status = data.status ?? PostStatus.PUBLISHED;
+
+    const createdPost = await this.prismaService.$transaction(async (tx) => {
       const post = await tx.post.create({
         data: {
           content: data.content ?? '',
           authorId: userId,
           commentPermission: data.commentPermission,
           visibility: data.visibility,
-          status: PostStatus.PUBLISHED,
-          publishedAt: new Date(),
+          status,
+          publishedAt: status === PostStatus.PUBLISHED ? new Date() : null,
           type: data.type,
         },
       });
 
-      if (post.type === PostType.PROJECT && data.project) {
+      if (data.type === PostType.PROJECT && data.project) {
         await tx.postProject.create({
           data: {
             postId: post.id,
@@ -141,69 +149,111 @@ export class PostsService {
         });
       }
 
-      return post;
+      return tx.post.findUniqueOrThrow({
+        where: { id: post.id },
+        include: {
+          project: true,
+          achievement: true,
+          media: true,
+          hashtags: {
+            include: {
+              hashtag: true,
+            },
+          },
+        },
+      });
     });
 
     return {
       success: true,
       message: 'Post created successfully.',
-      data: { post },
+      data: {
+        post: createdPost,
+      },
     };
   }
 
-  async getPublicPosts(req: Request) {
+  async getPublicPosts(req: Request, pagination: PaginationQuery) {
     const userId = req.user.id;
 
     if (!userId) throw new UnauthorizedException('Unauthorized.');
 
-    const posts = await this.prismaService.post.findMany({
-      where: {
-        status: PostStatus.PUBLISHED,
-        OR: [
-          { visibility: PostVisibility.PUBLIC },
-          {
-            authorId: userId,
-          },
-          {
-            author: {
-              connectionsAsUserOne: {
-                some: {
-                  userTwoId: userId,
-                },
+    const limit: number = Number(pagination.limit ?? 10);
+    const page: number = Number(pagination.page ?? 1);
+    const skip: number = Number((page - 1) * limit);
+
+    const where = {
+      status: PostStatus.PUBLISHED,
+      OR: [
+        { visibility: PostVisibility.PUBLIC },
+        {
+          authorId: userId,
+        },
+        {
+          author: {
+            connectionsAsUserOne: {
+              some: {
+                userTwoId: userId,
               },
-              connectionsAsUserTwo: {
-                some: {
-                  userOneId: userId,
-                },
+            },
+            connectionsAsUserTwo: {
+              some: {
+                userOneId: userId,
               },
             },
           },
-        ],
-      },
-      include: {
-        author: {
-          select: {
-            id: true,
-            name: true,
-            username: true,
-            avatar: true,
-            isActive: true,
-          },
         },
-        media: true,
-        comments: true,
-        hashtags: {
-          include: {
-            hashtag: true,
+      ],
+    };
+
+    const [posts, totalPosts] = await Promise.all([
+      this.prismaService.post.findMany({
+        where,
+        include: {
+          author: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              avatar: true,
+              isActive: true,
+              isVerified: true,
+            },
           },
+          media: true,
+          comments: true,
+          hashtags: {
+            include: {
+              hashtag: true,
+            },
+          },
+          achievement: true,
+          project: true,
+          reactions: true,
         },
+        orderBy: {
+          publishedAt: 'desc',
+        },
+        skip,
+        take: limit,
+      }),
+      this.prismaService.post.count({ where }),
+    ]);
+
+    const data: PaginatedResponse<Post[], 'posts'> = {
+      posts,
+      meta: {
+        limit,
+        page,
+        total: totalPosts,
+        totalPages: Math.ceil(totalPosts / limit),
       },
-    });
+    };
 
     return {
       success: true,
       message: 'Public posts fetched successfully.',
-      data: { posts },
+      data,
     };
   }
 
