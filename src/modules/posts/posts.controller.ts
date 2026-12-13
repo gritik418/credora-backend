@@ -19,6 +19,7 @@ import { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { MediaValidationPipe } from './pipes/media-validation/media-validation.pipe';
 import { MediaFile } from './types/post-media.types';
+import { CreatePostMultipartPipe } from './pipes/create-post-multipart/create-post-multipart.pipe';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -35,9 +36,8 @@ export class PostsController {
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(FilesInterceptor('media'))
   create(
-    @Body(new ZodValidationPipe(CreatePostSchema)) data: CreatePostDto,
-    @UploadedFiles(new MediaValidationPipe())
-    media: MediaFile[] | null,
+    @Body(new CreatePostMultipartPipe()) data: CreatePostDto,
+    @UploadedFiles(new MediaValidationPipe()) media: MediaFile[] | null,
     @Req() req: Request,
   ) {
     return this.postsService.createPost(data, media, req);

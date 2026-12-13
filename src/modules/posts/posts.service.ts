@@ -4,12 +4,17 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { PostStatus, PostVisibility } from 'generated/prisma/browser';
+import {
+  PostStatus,
+  PostType,
+  PostVisibility,
+  Prisma,
+} from 'generated/prisma/browser';
 import { PrismaService } from 'src/database/prisma.service';
 import { CloudinaryFolders } from 'src/providers/cloudinary/cloudinary.constants';
 import { CustomUploadResult } from 'src/providers/cloudinary/cloudinary.interface';
 import { CloudinaryService } from 'src/providers/cloudinary/cloudinary.service';
-import CreatePostDto from './dto/create-post.dto';
+import CreatePostDto, { PostProjectDto } from './dto/create-post.dto';
 import { MediaFile, MediaType } from './types/post-media.types';
 
 @Injectable()
@@ -30,8 +35,16 @@ export class PostsService {
       throw new UnauthorizedException('Unauthorized.');
     }
 
-    if ((!media || !media.length) && !data.content?.trim()) {
+    if (
+      data.type === PostType.POST &&
+      (!media || !media.length) &&
+      !data.content?.trim()
+    ) {
       throw new BadRequestException('Media or content is required.');
+    }
+
+    if (data.type === PostType.PROJECT && !data.project) {
+      throw new BadRequestException('Project is required.');
     }
 
     const hashtags = await this.processHashtags(data.hashtags || []);
@@ -41,14 +54,68 @@ export class PostsService {
     const post = await this.prismaService.$transaction(async (tx) => {
       const post = await tx.post.create({
         data: {
-          content: data.content,
+          content: data.content ?? '',
           authorId: userId,
           commentPermission: data.commentPermission,
           visibility: data.visibility,
           status: PostStatus.PUBLISHED,
           publishedAt: new Date(),
+          type: data.type,
         },
       });
+
+      if (post.type === PostType.PROJECT && data.project) {
+        await tx.postProject.create({
+          data: {
+            postId: post.id,
+            title: data.project.title,
+            description: data.project.description,
+            category: data.project.category,
+            field: data.project.field,
+            role: data.project.role,
+            organizationName: data.project.organizationName,
+            collaborators: data.project.collaborators,
+            objectives: data.project.objectives,
+            outcomes: data.project.outcomes,
+            skills: data.project.skills,
+            tools: data.project.tools,
+            contributions: data.project.contributions,
+            startDate: data.project.startDate
+              ? new Date(data.project.startDate)
+              : null,
+            endDate: data.project.endDate
+              ? new Date(data.project.endDate)
+              : null,
+            isOngoing: data.project.isOngoing,
+            projectUrl: data.project.projectUrl,
+            repositoryUrl: data.project.repositoryUrl,
+            metadata: data.project.metadata
+              ? (data.project.metadata as Prisma.InputJsonValue)
+              : undefined,
+          },
+        });
+      }
+
+      if (data.type === PostType.ACHIEVEMENT && data.achievement) {
+        await tx.postAchievement.create({
+          data: {
+            postId: post.id,
+            title: data.achievement.title,
+            description: data.achievement.description,
+            category: data.achievement.category,
+            issuer: data.achievement.issuer,
+            achievementDate: data.achievement.achievementDate
+              ? new Date(data.achievement.achievementDate)
+              : null,
+            field: data.achievement.field,
+            metadata: data.achievement.metadata
+              ? (data.achievement.metadata as Prisma.InputJsonValue)
+              : undefined,
+            credentialId: data.achievement.credentialId,
+            credentialUrl: data.achievement.credentialUrl,
+          },
+        });
+      }
 
       if (hashtags.length) {
         await tx.postHashtag.createMany({
@@ -80,7 +147,7 @@ export class PostsService {
     return {
       success: true,
       message: 'Post created successfully.',
-      data: post,
+      data: { post },
     };
   }
 
