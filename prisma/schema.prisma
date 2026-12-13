@@ -749,35 +749,40 @@ enum ContributionStatus {
   REJECTED
 }
 
-
-
 model Post {
   id        String   @id @default(uuid())
+  type      PostType @default(POST)
   content   String?  @db.Text
 
   commentPermission PostCommentPermission @default(EVERYONE)
-
   visibility PostVisibility @default(PUBLIC)
   status     PostStatus     @default(PUBLISHED)
 
   authorId String
   author   User   @relation("UserPosts", fields: [authorId], references: [id], onDelete: Cascade)
 
+  project     PostProject?
+  achievement PostAchievement?
+
   media     PostMedia[]
   reactions PostReaction[]
   comments  PostComment[]
-
   hashtags PostHashtag[]
-
 
   publishedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([authorId])
-
+  @@index([type])
   @@index([status, visibility])
   @@index([createdAt])
+}
+
+enum PostType {
+  POST
+  PROJECT
+  ACHIEVEMENT
 }
 
 enum PostMediaType {
@@ -790,6 +795,68 @@ enum PostCommentPermission {
   EVERYONE
   CONNECTIONS
   NO_ONE
+}
+
+
+model PostProject {
+  id String @id @default(uuid())
+
+  title       String
+  description String? @db.Text
+
+  category String?
+  field    String?
+  role     String?
+
+  organizationName String?
+  collaborators    String[] @default([])
+
+  objectives String? @db.Text
+  outcomes   String? @db.Text
+
+  skills       String[] @default([])
+  tools        String[] @default([])
+  contributions String[] @default([])
+
+  startDate DateTime?
+  endDate   DateTime?
+  isOngoing Boolean @default(false)
+
+  projectUrl String?
+  repositoryUrl String?
+
+  metadata Json?
+
+  postId String @unique
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+model PostAchievement {
+  id String @id @default(uuid())
+
+  title       String
+  description String? @db.Text
+
+  category String?
+  issuer          String?
+
+  achievementDate DateTime?
+
+  field    String?
+  metadata Json?
+
+  credentialId  String?
+  credentialUrl String?
+
+  postId String @unique
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model PostMedia {
