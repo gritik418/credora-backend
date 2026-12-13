@@ -257,6 +257,56 @@ export class PostsService {
     };
   }
 
+  async getTrendingHashtags(req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    const hashtags = await this.prismaService.postHashtag.groupBy({
+      by: ['hashtagId'],
+      _count: {
+        hashtagId: true,
+      },
+      orderBy: {
+        _count: {
+          hashtagId: 'desc',
+        },
+      },
+      take: 5,
+    });
+
+    const trendingHashtags = await this.prismaService.hashtag.findMany({
+      where: {
+        id: {
+          in: hashtags.map((hashtag) => hashtag.hashtagId),
+        },
+      },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        _count: {
+          select: {
+            posts: true,
+          },
+        },
+      },
+      orderBy: {
+        posts: {
+          _count: 'desc',
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Trending hashtags fetched successfully.',
+      data: {
+        trendingHashtags,
+      },
+    };
+  }
+
   private async processHashtags(hashtags: string[]) {
     if (!hashtags || !hashtags.length) return [];
 

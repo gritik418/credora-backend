@@ -11,20 +11,19 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { PostsService } from './posts.service';
-import { AuthGuard } from 'src/common/guards/auth/auth.guard';
-import CreatePostDto from './dto/create-post.dto';
-import { ZodValidationPipe } from 'src/common/pipes/zod-validation/zod-validation.pipe';
-import CreatePostSchema from './schemas/create-post.schema';
-import { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { MediaValidationPipe } from './pipes/media-validation/media-validation.pipe';
-import { MediaFile } from './types/post-media.types';
-import { CreatePostMultipartPipe } from './pipes/create-post-multipart/create-post-multipart.pipe';
+import { Request } from 'express';
+import { AuthGuard } from 'src/common/guards/auth/auth.guard';
+import { ZodValidationPipe } from 'src/common/pipes/zod-validation/zod-validation.pipe';
 import {
   PaginationQuery,
   PaginationSchema,
 } from 'src/common/schemas/pagination.schema';
+import CreatePostDto from './dto/create-post.dto';
+import { CreatePostMultipartPipe } from './pipes/create-post-multipart/create-post-multipart.pipe';
+import { MediaValidationPipe } from './pipes/media-validation/media-validation.pipe';
+import { PostsService } from './posts.service';
+import { MediaFile } from './types/post-media.types';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -49,5 +48,11 @@ export class PostsController {
     @Req() req: Request,
   ) {
     return this.postsService.createPost(data, media, req);
+  }
+
+  @Get('trending-hashtags')
+  @HttpCode(HttpStatus.OK)
+  getTrendingHashtags(@Req() req: Request) {
+    return this.postsService.getTrendingHashtags(req);
   }
 }
