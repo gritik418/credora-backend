@@ -19,6 +19,8 @@ import CreatePostDto from './dto/create-post.dto';
 import { MediaFile, MediaType } from './types/post-media.types';
 import { PaginationQuery } from 'src/common/schemas/pagination.schema';
 import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
+import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
+import { DiscoverPostsType } from './schemas/discover-posts-query.schema';
 
 @Injectable()
 export class PostsService {
@@ -220,7 +222,11 @@ export class PostsService {
               isVerified: true,
             },
           },
-          media: true,
+          media: {
+            orderBy: {
+              position: 'asc',
+            },
+          },
           comments: true,
           hashtags: {
             include: {
@@ -304,6 +310,320 @@ export class PostsService {
       data: {
         trendingHashtags,
       },
+    };
+  }
+
+  async discoverPosts(
+    query: DiscoverPostsQueryDto,
+    req: Request,
+    pagination: PaginationQuery,
+  ) {
+    const userId = req.user.id;
+
+    if (!userId) {
+      throw new UnauthorizedException('Unauthorized.');
+    }
+
+    const limit = Math.min(Math.max(Number(pagination.limit) || 10, 1), 50);
+    const page = Math.max(Number(pagination.page) || 1, 1);
+    const skip = (page - 1) * limit;
+
+    const search = query.search?.trim();
+    const hashtagSearch = search?.replace(/^#+/, '');
+
+    const visibilityWhere: Prisma.PostWhereInput = {
+      status: PostStatus.PUBLISHED,
+      OR: [
+        { visibility: PostVisibility.PUBLIC },
+        { authorId: userId },
+        {
+          author: {
+            connectionsAsUserOne: {
+              some: { userTwoId: userId },
+            },
+          },
+        },
+        {
+          author: {
+            connectionsAsUserTwo: {
+              some: { userOneId: userId },
+            },
+          },
+        },
+      ],
+    };
+
+    const hashtagFilter: Prisma.PostWhereInput = {
+      hashtags: {
+        some: {
+          hashtag: {
+            OR: [
+              {
+                name: {
+                  contains: hashtagSearch,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                slug: {
+                  contains: hashtagSearch,
+                  mode: 'insensitive',
+                },
+              },
+            ],
+          },
+        },
+      },
+    };
+
+    const searchConditions: Prisma.PostWhereInput[] = [];
+
+    if (search) {
+      switch (query.type) {
+        case DiscoverPostsType.POSTS: {
+          searchConditions.push({
+            OR: [
+              {
+                content: {
+                  contains: search,
+                  mode: 'insensitive',
+                },
+              },
+              hashtagFilter,
+            ],
+          });
+          break;
+        }
+
+        case DiscoverPostsType.PROJECTS: {
+          searchConditions.push({
+            type: PostType.PROJECT,
+            project: {
+              is: {
+                OR: [
+                  { title: { contains: search, mode: 'insensitive' } },
+                  { description: { contains: search, mode: 'insensitive' } },
+                  { category: { contains: search, mode: 'insensitive' } },
+                  { field: { contains: search, mode: 'insensitive' } },
+                  { role: { contains: search, mode: 'insensitive' } },
+                  {
+                    organizationName: {
+                      contains: search,
+                      mode: 'insensitive',
+                    },
+                  },
+                  { skills: { has: search } },
+                  { tools: { has: search } },
+                  { collaborators: { has: search } },
+                  { contributions: { has: search } },
+                  { objectives: { contains: search, mode: 'insensitive' } },
+                  { outcomes: { contains: search, mode: 'insensitive' } },
+                  { projectUrl: { contains: search, mode: 'insensitive' } },
+                  { repositoryUrl: { contains: search, mode: 'insensitive' } },
+                ],
+              },
+            },
+          });
+          break;
+        }
+
+        case DiscoverPostsType.ACHIEVEMENTS: {
+          searchConditions.push({
+            type: PostType.ACHIEVEMENT,
+            achievement: {
+              is: {
+                OR: [
+                  { title: { contains: search, mode: 'insensitive' } },
+                  { description: { contains: search, mode: 'insensitive' } },
+                  { category: { contains: search, mode: 'insensitive' } },
+                  { issuer: { contains: search, mode: 'insensitive' } },
+                  { field: { contains: search, mode: 'insensitive' } },
+                  {
+                    credentialId: {
+                      contains: search,
+                      mode: 'insensitive',
+                    },
+                  },
+                  {
+                    credentialUrl: {
+                      contains: search,
+                      mode: 'insensitive',
+                    },
+                  },
+                ],
+              },
+            },
+          });
+          break;
+        }
+
+        case DiscoverPostsType.HASHTAGS: {
+          if (hashtagSearch) {
+            searchConditions.push(hashtagFilter);
+          } else {
+            searchConditions.push({
+              hashtags: { some: {} },
+            });
+          }
+          break;
+        }
+
+        case DiscoverPostsType.ALL:
+
+        default: {
+          searchConditions.push({
+            OR: [
+              {
+                content: {
+                  contains: search,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                type: PostType.PROJECT,
+                project: {
+                  is: {
+                    OR: [
+                      { title: { contains: search, mode: 'insensitive' } },
+                      {
+                        description: { contains: search, mode: 'insensitive' },
+                      },
+                      { category: { contains: search, mode: 'insensitive' } },
+                      { field: { contains: search, mode: 'insensitive' } },
+                      { role: { contains: search, mode: 'insensitive' } },
+                      {
+                        organizationName: {
+                          contains: search,
+                          mode: 'insensitive',
+                        },
+                      },
+                      { skills: { has: search } },
+                      { tools: { has: search } },
+                      { collaborators: { has: search } },
+                      { contributions: { has: search } },
+                      { objectives: { contains: search, mode: 'insensitive' } },
+                      { outcomes: { contains: search, mode: 'insensitive' } },
+                      { projectUrl: { contains: search, mode: 'insensitive' } },
+                      {
+                        repositoryUrl: {
+                          contains: search,
+                          mode: 'insensitive',
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                type: PostType.ACHIEVEMENT,
+                achievement: {
+                  is: {
+                    OR: [
+                      { title: { contains: search, mode: 'insensitive' } },
+                      {
+                        description: { contains: search, mode: 'insensitive' },
+                      },
+                      { category: { contains: search, mode: 'insensitive' } },
+                      { issuer: { contains: search, mode: 'insensitive' } },
+                      { field: { contains: search, mode: 'insensitive' } },
+                      {
+                        credentialId: {
+                          contains: search,
+                          mode: 'insensitive',
+                        },
+                      },
+                      {
+                        credentialUrl: {
+                          contains: search,
+                          mode: 'insensitive',
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+              ...(hashtagSearch ? [hashtagFilter] : []),
+            ],
+          });
+          break;
+        }
+      }
+    } else {
+      switch (query.type) {
+        case DiscoverPostsType.POSTS:
+          searchConditions.push({ type: PostType.POST });
+          break;
+
+        case DiscoverPostsType.PROJECTS:
+          searchConditions.push({ type: PostType.PROJECT });
+          break;
+
+        case DiscoverPostsType.ACHIEVEMENTS:
+          searchConditions.push({ type: PostType.ACHIEVEMENT });
+          break;
+
+        case DiscoverPostsType.HASHTAGS:
+          searchConditions.push({
+            hashtags: { some: {} },
+          });
+          break;
+
+        case DiscoverPostsType.ALL:
+        default:
+          break;
+      }
+    }
+
+    const where: Prisma.PostWhereInput = {
+      AND: [visibilityWhere, ...searchConditions],
+    };
+
+    const [posts, totalPosts] = await Promise.all([
+      this.prismaService.post.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        include: {
+          author: true,
+          project: true,
+          achievement: true,
+          media: {
+            orderBy: { position: 'asc' },
+          },
+          hashtags: {
+            include: {
+              hashtag: true,
+            },
+          },
+          _count: {
+            select: {
+              reactions: true,
+              comments: true,
+            },
+          },
+        },
+      }),
+
+      this.prismaService.post.count({ where }),
+    ]);
+
+    const data: PaginatedResponse<Post[], 'posts'> = {
+      posts,
+      meta: {
+        limit,
+        page,
+        total: totalPosts,
+        totalPages: Math.ceil(totalPosts / limit),
+      },
+    };
+
+    return {
+      success: true,
+      message: 'Posts fetched successfully',
+      data,
     };
   }
 

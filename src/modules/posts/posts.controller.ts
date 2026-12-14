@@ -24,6 +24,8 @@ import { CreatePostMultipartPipe } from './pipes/create-post-multipart/create-po
 import { MediaValidationPipe } from './pipes/media-validation/media-validation.pipe';
 import { PostsService } from './posts.service';
 import { MediaFile } from './types/post-media.types';
+import DiscoverPostsQuerySchema from './schemas/discover-posts-query.schema';
+import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -54,5 +56,16 @@ export class PostsController {
   @HttpCode(HttpStatus.OK)
   getTrendingHashtags(@Req() req: Request) {
     return this.postsService.getTrendingHashtags(req);
+  }
+
+  @Get('discover')
+  @HttpCode(HttpStatus.OK)
+  discoverPosts(
+    @Query(new ZodValidationPipe(DiscoverPostsQuerySchema))
+    query: DiscoverPostsQueryDto,
+    @Req() req: Request,
+    @Query(new ZodValidationPipe(PaginationSchema)) pagination: PaginationQuery,
+  ) {
+    return this.postsService.discoverPosts(query, req, pagination);
   }
 }
