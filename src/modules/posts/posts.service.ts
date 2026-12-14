@@ -278,7 +278,7 @@ export class PostsService {
           hashtagId: 'desc',
         },
       },
-      take: 5,
+      take: 8,
     });
 
     const trendingHashtags = await this.prismaService.hashtag.findMany({
