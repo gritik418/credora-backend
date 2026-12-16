@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   HttpCode,
   HttpStatus,
   Param,
@@ -26,5 +27,11 @@ export class PostReactionController {
     @Req() req: Request,
   ) {
     return this.postReactionService.addReaction(postId, data, req);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Delete('/:postId')
+  removeReaction(@Param('postId') postId: string, @Req() req: Request) {
+    return this.postReactionService.removeReaction(postId, req);
   }
 }
