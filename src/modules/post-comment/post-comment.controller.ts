@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -46,5 +47,15 @@ export class PostCommentController {
     @Req() req: Request,
   ) {
     return this.postCommentService.createComment(postId, data, req);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Delete(':commentId')
+  deleteComment(
+    @Param('postId') postId: string,
+    @Param('commentId') commentId: string,
+    @Req() req: Request,
+  ) {
+    return this.postCommentService.deleteComment(postId, commentId, req);
   }
 }

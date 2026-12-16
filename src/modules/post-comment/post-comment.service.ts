@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -206,6 +208,56 @@ export class PostCommentService {
       success: true,
       message: 'Comment created successfully.',
       data: { comment },
+    };
+  }
+
+  async deleteComment(postId: string, commentId: string, req: Request) {
+    const userId = req.user.id;
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId || !commentId)
+      throw new BadRequestException('Post ID and Comment ID are required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: {
+        id: postId,
+        status: PostStatus.PUBLISHED,
+      },
+      select: {
+        id: true,
+        authorId: true,
+      },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    const comment = await this.prismaService.postComment.findUnique({
+      where: {
+        id: commentId,
+        postId,
+      },
+      select: {
+        id: true,
+        authorId: true,
+      },
+    });
+
+    if (!comment) throw new NotFoundException('Comment not found.');
+
+    if (comment.authorId !== userId) {
+      throw new ForbiddenException('Only the author can delete their comment.');
+    }
+
+    await this.prismaService.postComment.delete({
+      where: {
+        id: commentId,
+        postId,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Comment deleted successfully.',
     };
   }
 }

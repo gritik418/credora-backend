@@ -136,7 +136,7 @@ export class PostReactionService {
       }
     }
 
-    const reaction = await this.prismaService.postReaction.delete({
+    await this.prismaService.postReaction.delete({
       where: {
         postId_userId: {
           postId,
@@ -148,7 +148,6 @@ export class PostReactionService {
     return {
       success: true,
       message: 'Reaction removed successfully.',
-      data: { reaction },
     };
   }
 }

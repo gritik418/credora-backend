@@ -6,6 +6,7 @@ import {
 import { Request } from 'express';
 import {
   Post,
+  PostReactionType,
   PostStatus,
   PostType,
   PostVisibility,
@@ -240,6 +241,13 @@ export class PostsService {
               comments: true,
             },
           },
+          reactions: {
+            select: {
+              type: true,
+              id: true,
+              userId: true,
+            },
+          },
         },
         orderBy: {
           publishedAt: 'desc',
@@ -250,8 +258,34 @@ export class PostsService {
       this.prismaService.post.count({ where }),
     ]);
 
+    const updatedPosts = posts.map((post) => {
+      return {
+        ...post,
+        reactions: {
+          [PostReactionType.LIKE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.LIKE,
+          ).length,
+
+          [PostReactionType.INSIGHTFUL]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.INSIGHTFUL,
+          ).length,
+
+          [PostReactionType.CELEBRATE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.CELEBRATE,
+          ).length,
+
+          [PostReactionType.SUPPORT]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.SUPPORT,
+          ).length,
+        },
+        userReaction: post.reactions.find((reaction) => {
+          return reaction.userId === userId;
+        }),
+      };
+    });
+
     const data: PaginatedResponse<Post[], 'posts'> = {
-      posts,
+      posts: updatedPosts,
       meta: {
         limit,
         page,
@@ -608,14 +642,47 @@ export class PostsService {
               comments: true,
             },
           },
+          reactions: {
+            select: {
+              id: true,
+              type: true,
+              userId: true,
+            },
+          },
         },
       }),
 
       this.prismaService.post.count({ where }),
     ]);
 
+    const updatedPosts = posts.map((post) => {
+      return {
+        ...post,
+        reactions: {
+          [PostReactionType.LIKE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.LIKE,
+          ).length,
+
+          [PostReactionType.INSIGHTFUL]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.INSIGHTFUL,
+          ).length,
+
+          [PostReactionType.CELEBRATE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.CELEBRATE,
+          ).length,
+
+          [PostReactionType.SUPPORT]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.SUPPORT,
+          ).length,
+        },
+        userReaction: post.reactions.find((reaction) => {
+          return reaction.userId === userId;
+        }),
+      };
+    });
+
     const data: PaginatedResponse<Post[], 'posts'> = {
-      posts,
+      posts: updatedPosts,
       meta: {
         limit,
         page,
