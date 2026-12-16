@@ -27,6 +27,7 @@ import { ConnectionRequestsModule } from './modules/connection-requests/connecti
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DiscoverModule } from './modules/discover/discover.module';
 import { PostCommentModule } from './modules/post-comment/post-comment.module';
+import { PostReactionModule } from './modules/post-reaction/post-reaction.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { PostCommentModule } from './modules/post-comment/post-comment.module';
     NotificationsModule,
     DiscoverModule,
     PostCommentModule,
+    PostReactionModule,
   ],
   controllers: [AppController],
   providers: [AppService],

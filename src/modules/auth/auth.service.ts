@@ -469,6 +469,7 @@ export class AuthService {
         role: true,
         lastLoginAt: true,
         isActive: true,
+        isVerified: true,
         username: true,
         profile: {
           include: {

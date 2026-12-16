@@ -90,11 +90,13 @@ export class PostCommentService {
               username: true,
               isVerified: true,
               avatar: true,
-              email: true,
             },
           },
           replies: {
-            select: {
+            orderBy: {
+              createdAt: 'asc',
+            },
+            include: {
               author: {
                 select: {
                   id: true,
@@ -102,10 +104,8 @@ export class PostCommentService {
                   username: true,
                   isVerified: true,
                   avatar: true,
-                  email: true,
                 },
               },
-              content: true,
             },
           },
         },

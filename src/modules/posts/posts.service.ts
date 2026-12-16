@@ -227,7 +227,6 @@ export class PostsService {
               position: 'asc',
             },
           },
-          comments: true,
           hashtags: {
             include: {
               hashtag: true,
@@ -235,7 +234,12 @@ export class PostsService {
           },
           achievement: true,
           project: true,
-          reactions: true,
+          _count: {
+            select: {
+              reactions: true,
+              comments: true,
+            },
+          },
         },
         orderBy: {
           publishedAt: 'desc',

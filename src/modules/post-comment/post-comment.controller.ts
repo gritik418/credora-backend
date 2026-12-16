@@ -21,7 +21,7 @@ import {
   PaginationSchema,
 } from 'src/common/schemas/pagination.schema';
 
-@Controller('post-comment')
+@Controller('posts/:postId/comments')
 @UseGuards(AuthGuard)
 export class PostCommentController {
   constructor(private readonly postCommentService: PostCommentService) {}

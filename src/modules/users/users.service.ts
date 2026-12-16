@@ -35,6 +35,7 @@ export class UsersService {
         username: true,
         avatar: true,
         isActive: true,
+        isVerified: true,
         lastLoginAt: true,
         role: true,
         profile: {
