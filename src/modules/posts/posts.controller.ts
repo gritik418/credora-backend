@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -81,5 +82,11 @@ export class PostsController {
   @HttpCode(HttpStatus.OK)
   deletePost(@Param('postId') postId: string, @Req() req: Request) {
     return this.postsService.deletePost(postId, req);
+  }
+
+  @Patch(':postId/archive')
+  @HttpCode(HttpStatus.OK)
+  archivePost(@Param('postId') postId: string, @Req() req: Request) {
+    return this.postsService.archivePost(postId, req);
   }
 }

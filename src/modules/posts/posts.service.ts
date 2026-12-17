@@ -824,6 +824,33 @@ export class PostsService {
     };
   }
 
+  async archivePost(postId: string, req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    if (post.authorId !== userId)
+      throw new UnauthorizedException('Unauthorized.');
+
+    await this.prismaService.post.update({
+      where: { id: postId },
+      data: { status: PostStatus.ARCHIVED },
+    });
+
+    return {
+      success: true,
+      message: 'Post archived successfully',
+    };
+  }
+
   private async processHashtags(hashtags: string[]) {
     if (!hashtags || !hashtags.length) return [];
 
