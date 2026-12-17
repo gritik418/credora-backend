@@ -248,12 +248,20 @@ export class PostCommentService {
       throw new ForbiddenException('Only the author can delete their comment.');
     }
 
-    await this.prismaService.postComment.delete({
-      where: {
-        id: commentId,
-        postId,
-      },
-    });
+    await Promise.all([
+      this.prismaService.postComment.delete({
+        where: {
+          id: commentId,
+          postId,
+        },
+      }),
+      this.prismaService.postComment.deleteMany({
+        where: {
+          postId,
+          parentId: commentId,
+        },
+      }),
+    ]);
 
     return {
       success: true,

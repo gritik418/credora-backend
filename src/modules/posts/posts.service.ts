@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -695,6 +696,99 @@ export class PostsService {
       success: true,
       message: 'Posts fetched successfully',
       data,
+    };
+  }
+
+  async getPostById(postId: string, req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const where: Prisma.PostWhereUniqueInput = {
+      id: postId,
+      status: PostStatus.PUBLISHED,
+      OR: [
+        { visibility: PostVisibility.PUBLIC },
+        { authorId: userId },
+        {
+          author: {
+            connectionsAsUserOne: {
+              some: { userTwoId: userId },
+            },
+          },
+        },
+        {
+          author: {
+            connectionsAsUserTwo: {
+              some: { userOneId: userId },
+            },
+          },
+        },
+      ],
+    };
+
+    const post = await this.prismaService.post.findUnique({
+      where,
+      include: {
+        author: true,
+        project: true,
+        achievement: true,
+        media: {
+          orderBy: { position: 'asc' },
+        },
+        hashtags: {
+          include: {
+            hashtag: true,
+          },
+        },
+        _count: {
+          select: {
+            reactions: true,
+            comments: true,
+          },
+        },
+        reactions: {
+          select: {
+            id: true,
+            type: true,
+            userId: true,
+          },
+        },
+      },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    const updatedPost = {
+      ...post,
+      reactions: {
+        [PostReactionType.LIKE]: post.reactions.filter(
+          (reaction) => reaction.type === PostReactionType.LIKE,
+        ).length,
+
+        [PostReactionType.INSIGHTFUL]: post.reactions.filter(
+          (reaction) => reaction.type === PostReactionType.INSIGHTFUL,
+        ).length,
+
+        [PostReactionType.CELEBRATE]: post.reactions.filter(
+          (reaction) => reaction.type === PostReactionType.CELEBRATE,
+        ).length,
+
+        [PostReactionType.SUPPORT]: post.reactions.filter(
+          (reaction) => reaction.type === PostReactionType.SUPPORT,
+        ).length,
+      },
+      userReaction: post.reactions.find((reaction) => {
+        return reaction.userId === userId;
+      }),
+    };
+
+    return {
+      success: true,
+      message: 'Post fetched successfully',
+      data: { post: updatedPost },
     };
   }
 

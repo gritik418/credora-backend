@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -67,5 +68,11 @@ export class PostsController {
     @Query(new ZodValidationPipe(PaginationSchema)) pagination: PaginationQuery,
   ) {
     return this.postsService.discoverPosts(query, req, pagination);
+  }
+
+  @Get(':postId')
+  @HttpCode(HttpStatus.OK)
+  getPostById(@Param('postId') postId: string, @Req() req: Request) {
+    return this.postsService.getPostById(postId, req);
   }
 }
