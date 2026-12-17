@@ -824,6 +824,33 @@ export class PostsService {
     };
   }
 
+  async movePostToTrash(postId: string, req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    if (post.authorId !== userId)
+      throw new UnauthorizedException('Unauthorized.');
+
+    await this.prismaService.post.update({
+      where: { id: postId },
+      data: { status: PostStatus.DELETED },
+    });
+
+    return {
+      success: true,
+      message: 'Post moved to trash successfully.',
+    };
+  }
+
   async archivePost(postId: string, req: Request) {
     const userId = req.user.id;
 

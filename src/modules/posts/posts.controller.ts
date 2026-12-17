@@ -95,4 +95,10 @@ export class PostsController {
   archivePost(@Param('postId') postId: string, @Req() req: Request) {
     return this.postsService.archivePost(postId, req);
   }
+
+  @Patch(':postId/trash')
+  @HttpCode(HttpStatus.OK)
+  movePostToTrash(@Param('postId') postId: string, @Req() req: Request) {
+    return this.postsService.movePostToTrash(postId, req);
+  }
 }
