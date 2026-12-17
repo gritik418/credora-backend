@@ -72,6 +72,12 @@ export class PostsController {
     return this.postsService.discoverPosts(query, req, pagination);
   }
 
+  @Get('archived')
+  @HttpCode(HttpStatus.OK)
+  getArchivedPosts(@Req() req: Request) {
+    return this.postsService.getArchivedPosts(req);
+  }
+
   @Get(':postId')
   @HttpCode(HttpStatus.OK)
   getPostById(@Param('postId') postId: string, @Req() req: Request) {

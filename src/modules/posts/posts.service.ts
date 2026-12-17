@@ -851,6 +851,83 @@ export class PostsService {
     };
   }
 
+  async getArchivedPosts(req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    const posts = await this.prismaService.post.findMany({
+      where: { authorId: userId, status: PostStatus.ARCHIVED },
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            username: true,
+            avatar: true,
+            isVerified: true,
+          },
+        },
+        project: true,
+        achievement: true,
+        media: {
+          orderBy: { position: 'asc' },
+        },
+        hashtags: {
+          include: {
+            hashtag: true,
+          },
+        },
+        _count: {
+          select: {
+            reactions: true,
+            comments: true,
+          },
+        },
+        reactions: {
+          select: {
+            id: true,
+            type: true,
+            userId: true,
+          },
+        },
+      },
+    });
+
+    const updatedPosts = posts.map((post) => {
+      return {
+        ...post,
+        reactions: {
+          [PostReactionType.LIKE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.LIKE,
+          ).length,
+
+          [PostReactionType.INSIGHTFUL]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.INSIGHTFUL,
+          ).length,
+
+          [PostReactionType.CELEBRATE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.CELEBRATE,
+          ).length,
+
+          [PostReactionType.SUPPORT]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.SUPPORT,
+          ).length,
+        },
+        userReaction: post.reactions.find((reaction) => {
+          return reaction.userId === userId;
+        }),
+      };
+    });
+
+    return {
+      success: true,
+      message: 'Archived posts fetched successfully.',
+      data: { posts: updatedPosts },
+    };
+  }
+
   private async processHashtags(hashtags: string[]) {
     if (!hashtags || !hashtags.length) return [];
 
