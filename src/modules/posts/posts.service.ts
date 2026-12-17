@@ -792,6 +792,38 @@ export class PostsService {
     };
   }
 
+  async deletePost(postId: string, req: Request) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    if (post.authorId !== userId)
+      throw new UnauthorizedException('Unauthorized.');
+
+    await Promise.all([
+      this.prismaService.post.delete({ where: { id: postId } }),
+      this.prismaService.postAchievement.deleteMany({ where: { postId } }),
+      this.prismaService.postProject.deleteMany({ where: { postId } }),
+      this.prismaService.postMedia.deleteMany({ where: { postId } }),
+      this.prismaService.postReaction.deleteMany({ where: { postId } }),
+      this.prismaService.postComment.deleteMany({ where: { postId } }),
+      this.prismaService.postHashtag.deleteMany({ where: { postId } }),
+    ]);
+
+    return {
+      success: true,
+      message: 'Post deleted successfully',
+    };
+  }
+
   private async processHashtags(hashtags: string[]) {
     if (!hashtags || !hashtags.length) return [];
 

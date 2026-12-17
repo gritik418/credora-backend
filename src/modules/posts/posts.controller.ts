@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -74,5 +75,11 @@ export class PostsController {
   @HttpCode(HttpStatus.OK)
   getPostById(@Param('postId') postId: string, @Req() req: Request) {
     return this.postsService.getPostById(postId, req);
+  }
+
+  @Delete(':postId')
+  @HttpCode(HttpStatus.OK)
+  deletePost(@Param('postId') postId: string, @Req() req: Request) {
+    return this.postsService.deletePost(postId, req);
   }
 }
