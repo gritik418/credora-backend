@@ -24,6 +24,7 @@ import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
 import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
 import { DiscoverPostsType } from './schemas/discover-posts-query.schema';
 import UpdatePostVisibilityDto from './dto/update-post-visibility.dto';
+import UpdateCommentPermissionDto from './dto/update-comment-permission.dto';
 
 @Injectable()
 export class PostsService {
@@ -984,6 +985,37 @@ export class PostsService {
     return {
       success: true,
       message: 'Post visibility updated successfully',
+    };
+  }
+
+  async updateCommentPermission(
+    postId: string,
+    data: UpdateCommentPermissionDto,
+    req: Request,
+  ) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    if (post.authorId !== userId)
+      throw new UnauthorizedException('Unauthorized.');
+
+    await this.prismaService.post.update({
+      where: { id: postId },
+      data: { commentPermission: data.commentPermission },
+    });
+
+    return {
+      success: true,
+      message: 'Comment permission updated successfully.',
     };
   }
 

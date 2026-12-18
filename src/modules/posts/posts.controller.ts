@@ -31,6 +31,8 @@ import DiscoverPostsQuerySchema from './schemas/discover-posts-query.schema';
 import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
 import UpdatePostVisibilitySchema from './schemas/update-post-visibility.schema';
 import UpdatePostVisibilityDto from './dto/update-post-visibility.dto';
+import UpdateCommentPermissionSchema from './schemas/update-comment-permission.schema';
+import UpdateCommentPermissionDto from './dto/update-comment-permission.dto';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -113,5 +115,16 @@ export class PostsController {
     @Req() req: Request,
   ) {
     return this.postsService.updatePostVisibility(postId, data, req);
+  }
+
+  @Patch(':postId/comment-permission')
+  @HttpCode(HttpStatus.OK)
+  updateCommentPermission(
+    @Param('postId') postId: string,
+    @Body(new ZodValidationPipe(UpdateCommentPermissionSchema))
+    data: UpdateCommentPermissionDto,
+    @Req() req: Request,
+  ) {
+    return this.postsService.updateCommentPermission(postId, data, req);
   }
 }
