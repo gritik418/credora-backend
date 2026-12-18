@@ -652,7 +652,16 @@ export class PostsService {
           createdAt: 'desc',
         },
         include: {
-          author: true,
+          author: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              avatar: true,
+              isActive: true,
+              isVerified: true,
+            },
+          },
           project: true,
           achievement: true,
           media: {
@@ -679,6 +688,132 @@ export class PostsService {
         },
       }),
 
+      this.prismaService.post.count({ where }),
+    ]);
+
+    const updatedPosts = posts.map((post) => {
+      return {
+        ...post,
+        reactions: {
+          [PostReactionType.LIKE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.LIKE,
+          ).length,
+
+          [PostReactionType.INSIGHTFUL]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.INSIGHTFUL,
+          ).length,
+
+          [PostReactionType.CELEBRATE]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.CELEBRATE,
+          ).length,
+
+          [PostReactionType.SUPPORT]: post.reactions.filter(
+            (reaction) => reaction.type === PostReactionType.SUPPORT,
+          ).length,
+        },
+        userReaction: post.reactions.find((reaction) => {
+          return reaction.userId === userId;
+        }),
+      };
+    });
+
+    const data: PaginatedResponse<Post[], 'posts'> = {
+      posts: updatedPosts,
+      meta: {
+        limit,
+        page,
+        total: totalPosts,
+        totalPages: Math.ceil(totalPosts / limit),
+      },
+    };
+
+    return {
+      success: true,
+      message: 'Posts fetched successfully',
+      data,
+    };
+  }
+
+  async getNetworkPosts(req: Request, pagination: PaginationQuery) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    const limit = Math.min(Math.max(Number(pagination.limit) || 10, 1), 50);
+    const page = Math.max(Number(pagination.page) || 1, 1);
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.PostWhereInput = {
+      status: PostStatus.PUBLISHED,
+      visibility: { in: [PostVisibility.PUBLIC, PostVisibility.CONNECTIONS] },
+      OR: [
+        {
+          author: {
+            OR: [
+              {
+                connectionsAsUserOne: {
+                  some: {
+                    userTwoId: userId,
+                  },
+                },
+              },
+              {
+                connectionsAsUserTwo: {
+                  some: {
+                    userOneId: userId,
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const [posts, totalPosts] = await Promise.all([
+      this.prismaService.post.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        include: {
+          author: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              avatar: true,
+              isActive: true,
+              isVerified: true,
+            },
+          },
+          project: true,
+          achievement: true,
+          media: {
+            orderBy: { position: 'asc' },
+          },
+          hashtags: {
+            include: {
+              hashtag: true,
+            },
+          },
+          _count: {
+            select: {
+              reactions: true,
+              comments: true,
+            },
+          },
+          reactions: {
+            select: {
+              id: true,
+              type: true,
+              userId: true,
+            },
+          },
+        },
+      }),
       this.prismaService.post.count({ where }),
     ]);
 
@@ -771,7 +906,16 @@ export class PostsService {
     const post = await this.prismaService.post.findUnique({
       where,
       include: {
-        author: true,
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            avatar: true,
+            isActive: true,
+            isVerified: true,
+          },
+        },
         project: true,
         achievement: true,
         media: {

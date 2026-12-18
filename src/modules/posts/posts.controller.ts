@@ -82,6 +82,15 @@ export class PostsController {
     return this.postsService.getArchivedPosts(req);
   }
 
+  @Get('network')
+  @HttpCode(HttpStatus.OK)
+  getNetworkPosts(
+    @Req() req: Request,
+    @Query(new ZodValidationPipe(PaginationSchema)) pagination: PaginationQuery,
+  ) {
+    return this.postsService.getNetworkPosts(req, pagination);
+  }
+
   @Get(':postId')
   @HttpCode(HttpStatus.OK)
   getPostById(@Param('postId') postId: string, @Req() req: Request) {
