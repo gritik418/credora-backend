@@ -193,20 +193,31 @@ export class PostsService {
       OR: [
         { visibility: PostVisibility.PUBLIC },
         {
+          visibility: PostVisibility.PRIVATE,
           authorId: userId,
         },
         {
+          visibility: PostVisibility.CONNECTIONS,
           author: {
-            connectionsAsUserOne: {
-              some: {
-                userTwoId: userId,
+            OR: [
+              {
+                connectionsAsUserOne: {
+                  some: {
+                    userTwoId: userId,
+                  },
+                },
               },
-            },
-            connectionsAsUserTwo: {
-              some: {
-                userOneId: userId,
+              {
+                connectionsAsUserTwo: {
+                  some: {
+                    userOneId: userId,
+                  },
+                },
               },
-            },
+              {
+                id: userId,
+              },
+            ],
           },
         },
       ],
@@ -376,19 +387,32 @@ export class PostsService {
       status: PostStatus.PUBLISHED,
       OR: [
         { visibility: PostVisibility.PUBLIC },
-        { authorId: userId },
         {
-          author: {
-            connectionsAsUserOne: {
-              some: { userTwoId: userId },
-            },
-          },
+          visibility: PostVisibility.PRIVATE,
+          authorId: userId,
         },
         {
+          visibility: PostVisibility.CONNECTIONS,
           author: {
-            connectionsAsUserTwo: {
-              some: { userOneId: userId },
-            },
+            OR: [
+              {
+                connectionsAsUserOne: {
+                  some: {
+                    userTwoId: userId,
+                  },
+                },
+              },
+              {
+                connectionsAsUserTwo: {
+                  some: {
+                    userOneId: userId,
+                  },
+                },
+              },
+              {
+                id: userId,
+              },
+            ],
           },
         },
       ],
@@ -713,19 +737,32 @@ export class PostsService {
       status: PostStatus.PUBLISHED,
       OR: [
         { visibility: PostVisibility.PUBLIC },
-        { authorId: userId },
         {
-          author: {
-            connectionsAsUserOne: {
-              some: { userTwoId: userId },
-            },
-          },
+          visibility: PostVisibility.PRIVATE,
+          authorId: userId,
         },
         {
+          visibility: PostVisibility.CONNECTIONS,
           author: {
-            connectionsAsUserTwo: {
-              some: { userOneId: userId },
-            },
+            OR: [
+              {
+                connectionsAsUserOne: {
+                  some: {
+                    userTwoId: userId,
+                  },
+                },
+              },
+              {
+                connectionsAsUserTwo: {
+                  some: {
+                    userOneId: userId,
+                  },
+                },
+              },
+              {
+                id: userId,
+              },
+            ],
           },
         },
       ],
