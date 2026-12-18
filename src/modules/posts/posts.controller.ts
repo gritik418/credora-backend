@@ -29,6 +29,8 @@ import { PostsService } from './posts.service';
 import { MediaFile } from './types/post-media.types';
 import DiscoverPostsQuerySchema from './schemas/discover-posts-query.schema';
 import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
+import UpdatePostVisibilitySchema from './schemas/update-post-visibility.schema';
+import UpdatePostVisibilityDto from './dto/update-post-visibility.dto';
 
 @Controller('posts')
 @UseGuards(AuthGuard)
@@ -100,5 +102,16 @@ export class PostsController {
   @HttpCode(HttpStatus.OK)
   movePostToTrash(@Param('postId') postId: string, @Req() req: Request) {
     return this.postsService.movePostToTrash(postId, req);
+  }
+
+  @Patch(':postId/visibility')
+  @HttpCode(HttpStatus.OK)
+  updatePostVisibility(
+    @Param('postId') postId: string,
+    @Body(new ZodValidationPipe(UpdatePostVisibilitySchema))
+    data: UpdatePostVisibilityDto,
+    @Req() req: Request,
+  ) {
+    return this.postsService.updatePostVisibility(postId, data, req);
   }
 }

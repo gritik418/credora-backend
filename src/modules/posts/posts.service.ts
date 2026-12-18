@@ -23,6 +23,7 @@ import { PaginationQuery } from 'src/common/schemas/pagination.schema';
 import { PaginatedResponse } from 'src/common/interfaces/pagination.interface';
 import DiscoverPostsQueryDto from './dto/discover-posts-query.dto';
 import { DiscoverPostsType } from './schemas/discover-posts-query.schema';
+import UpdatePostVisibilityDto from './dto/update-post-visibility.dto';
 
 @Injectable()
 export class PostsService {
@@ -952,6 +953,37 @@ export class PostsService {
       success: true,
       message: 'Archived posts fetched successfully.',
       data: { posts: updatedPosts },
+    };
+  }
+
+  async updatePostVisibility(
+    postId: string,
+    data: UpdatePostVisibilityDto,
+    req: Request,
+  ) {
+    const userId = req.user.id;
+
+    if (!userId) throw new UnauthorizedException('Unauthorized.');
+
+    if (!postId) throw new BadRequestException('Post ID is required.');
+
+    const post = await this.prismaService.post.findUnique({
+      where: { id: postId },
+    });
+
+    if (!post) throw new NotFoundException('Post not found.');
+
+    if (post.authorId !== userId)
+      throw new UnauthorizedException('Unauthorized.');
+
+    await this.prismaService.post.update({
+      where: { id: postId },
+      data: { visibility: data.visibility },
+    });
+
+    return {
+      success: true,
+      message: 'Post visibility updated successfully',
     };
   }
 
